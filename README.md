@@ -11,18 +11,37 @@ Tested on Neovim 0.13, Fennel 1.6.1 and Git. Neovim must be able to
 `require("fennel")` before plugin setup. Check with
 `nvim -u NONE --headless '+lua print(require("fennel").version)' +qa`.
 
-## Install
+## Add Fennel to an existing LazyVim starter
 
-Add this to your `init.lua`:
+Prepend these two lines to `init.lua`, above the existing `require("config.lazy")`.
+
+```lua
+vim.pack.add({ "https://github.com/kaii-zen/lazyvim-fennel.nvim" }, { confirm = false })
+require("lazyvim-fennel").prepare()
+```
+
+Restart Neovim. The starter still calls lazy.setup. Its existing plugins import
+uses the package's built-in module to discover both Lua and Fennel specs.
+Comment out the two lines and restart to return to the standard Lua loader.
+Any Lua code you add that requires Fennel modules will depend on those lines.
+
+On first launch, the package installs nvim-thyme and creates
+`.nvim-thyme.fnl` in your Neovim configuration directory if absent.
+It contains only `{:fnl-dir :lua}`, so Thyme looks for Fennel alongside Lua.
+Existing files are preserved. Commenting out the bootstrap leaves this file
+on disk. The stock starter ignores it.
+
+## Let the package run lazy.nvim setup
+
+Use this entry point if you want to write `config.lazy` in Fennel or use the
+package with standalone lazy.nvim. Add the following to your `init.lua`.
 
 ```lua
 vim.pack.add({ "https://github.com/kaii-zen/lazyvim-fennel.nvim" })
 require("lazyvim-fennel").setup()
 ```
 
-Both this package and Thyme must be available before lazy.nvim reads your Fennel settings. Register this package with `vim.pack` and let it install Thyme.
-
-Put exactly this line in `.nvim-thyme.fnl` at the configuration root:
+This entry point uses the same automatic Thyme setup. The default file contains
 
 ```fennel
 {:fnl-dir :lua}
@@ -59,10 +78,9 @@ pass `{ lazyvim = false }` to setup and use your own spec list.
 
 ## Updating and testing
 
-First use downloads Thyme via vim.pack and lazy.nvim via Git.
+Use `:packupdate lazyvim-fennel.nvim` for this package. Both entry points install Thyme through `vim.pack`.
 Commit both lockfiles. Use `:packupdate nvim-thyme` for Thyme and
 `:Lazy update` for lazy.nvim and its plugins. Restore with
 `:packupdate ++lockfile` and `:Lazy restore`. Review the updates before saving.
 
-Run `sh tests/smoke.sh` with network access. It uses temporary XDG directories
-and real plugin checkouts. It does not install anything into your default profile.
+Run `sh tests/smoke.sh` and `sh tests/starter.sh` with network access. Both use temporary XDG directories and real plugin checkouts. The starter test also requires the tree-sitter CLI on PATH.

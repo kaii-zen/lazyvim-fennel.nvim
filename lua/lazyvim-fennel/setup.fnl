@@ -1,6 +1,9 @@
 (local config (vim.fn.stdpath :config))
 (local root (.. config "/lua/"))
 (local cache (.. (vim.fn.stdpath :cache) "/thyme"))
+(local package-file (. (vim.api.nvim_get_runtime_file "lua/lazyvim-fennel/init.lua" false) 1))
+(local package-root (vim.fs.dirname (vim.fs.dirname (vim.fs.dirname package-file))))
+(local runtime-paths [package-root])
 
 (fn run [args]
   (local result (: (vim.system args) :wait))
@@ -46,11 +49,11 @@
     (vim.fn.mkdir cache :p)
     (assert (= 0 (vim.fn.writefile hashes stamp)) "Cannot save Thyme source list")))
 
-(fn setup-thyme []
-  (local cfg (.. config "/.nvim-thyme.fnl"))
-  (when (and (= 1 (vim.fn.filereadable cfg))
-             (vim.deep_equal (vim.fn.readfile cfg) ["{:fnl-dir :lua}"]))
-    (assert (vim.secure.trust {:action :allow :path cfg})))
+(fn setup-thyme [hashes]
+  (local compiled (.. cache "/compiled"))
+  (table.insert runtime-paths compiled)
+  (table.insert runtime-paths (. (vim.pack.get [:nvim-thyme]) 1 :path))
+  (refresh-cache hashes)
   (local thyme (require :thyme))
   (table.insert package.loaders thyme.loader)
   (thyme.setup))
@@ -63,24 +66,48 @@
         {:pattern (.. "LazyVim" (: key :gsub "^." string.upper) "Defaults")
          :callback (fn [] (require name) nil)}))))
 
+(var discover-specs nil)
+
+(fn initialize [opts]
+  (when (not discover-specs)
+    (local (modules specs hashes) (scan))
+    (setup-thyme hashes)
+    (when (not= false (?. opts :lazyvim)) (lazyvim-hooks modules))
+    (set discover-specs
+      (fn []
+        (local plugins [])
+        (each [_ name (ipairs specs)]
+          (tset package.loaded name nil)
+          (table.insert plugins (require name)))
+        plugins))))
+
+(fn prepare []
+  (initialize {})
+  ;; LazyVim imports its defaults before the starter imports "plugins".
+  ;; Supply that module from our runtime and include both languages once.
+  (vim.api.nvim_create_autocmd :User
+    {:pattern :LazyVimOptionsDefaults :once true
+     :callback (fn []
+                 (each [_ path (ipairs runtime-paths)]
+                   (when (not (vim.tbl_contains (: vim.opt.rtp :get) path))
+                     (: vim.opt.rtp :append path)))
+                 (: vim.opt.rtp :prepend (.. package-root "/starter"))
+                 ;; Refresh the cached search order before the next spec import.
+                 (vim.loader.find :plugins {:all true})
+                 nil)}))
+
+(fn specs []
+  [{:name :lazyvim-fennel.specs :import discover-specs}])
+
 (fn setup [opts]
-  (local (modules specs hashes) (scan))
-  (refresh-cache hashes)
-  (setup-thyme)
+  (initialize opts)
   (bootstrap-lazy)
-  (when (not= false (?. opts :lazyvim)) (lazyvim-hooks modules))
-  (fn discover []
-    (local plugins [])
-    (each [_ name (ipairs specs)]
-      (tset package.loaded name nil)
-      (table.insert plugins (require name)))
-    plugins)
   (local settings (require :config.lazy))
   (assert (and (= :table (type settings)) (vim.islist settings.spec))
           "config.lazy must return lazy.nvim options with a spec list")
   (local lazy-opts (vim.tbl_deep_extend :force {} settings
                     {:performance {:reset_packpath false :rtp {:reset false}}}))
-  (table.insert lazy-opts.spec {:name :personal :import discover})
+  (table.insert lazy-opts.spec {:name :personal :import discover-specs})
   ((. (require :lazy) :setup) lazy-opts))
 
-{: setup}
+{: setup : prepare : specs}
