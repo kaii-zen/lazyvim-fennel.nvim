@@ -13,17 +13,14 @@ Tested on Neovim 0.13, Fennel 1.6.1 and Git. Neovim must be able to
 
 ## Install
 
-Place this repository under `pack/local/opt/lazyvim-fennel.nvim` inside
-your Neovim configuration. Use this `init.lua`:
+Add this to your `init.lua`:
 
 ```lua
-vim.cmd("packadd! lazyvim-fennel.nvim")
+vim.pack.add({ "https://github.com/kaii-zen/lazyvim-fennel.nvim" })
 require("lazyvim-fennel").setup()
 ```
 
-Alternatively, replace the packadd line with `vim.pack.add({ url })` using
-the Git URL of your copy. Do not register this package or Thyme with lazy.nvim.
-Both must be available before lazy.nvim reads your Fennel settings.
+Both this package and Thyme must be available before lazy.nvim reads your Fennel settings. Register this package with `vim.pack` and let it install Thyme.
 
 Put exactly this line in `.nvim-thyme.fnl` at the configuration root:
 
