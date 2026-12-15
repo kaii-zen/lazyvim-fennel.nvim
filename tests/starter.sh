@@ -42,13 +42,10 @@ check 'package.loaded["lazyvim-fennel"] and vim.g.lazy_did_setup' 2>"$tmp/startu
   cat "$tmp/startup.log" >&2
   exit 1
 }
-if grep -F 'Missing .nvim-thyme.fnl' "$tmp/startup.log"; then exit 1; fi
-test "$(cat .nvim-thyme.fnl)" = "{:fnl-dir :lua}"
 git diff --exit-code -- lua
 echo 'vim.g.starter_lua_spec = true; return {}' >lua/plugins/lua_probe.lua
 echo '(set vim.g.starter_fennel_spec true) []' >lua/plugins/fnl_probe.fnl
-check 'vim.g.starter_lua_spec and vim.g.starter_fennel_spec and package.loaded.thyme'
-test -f "$XDG_CACHE_HOME/starter/thyme/compiled/lua/plugins/fnl_probe.lua"
+check 'vim.g.starter_lua_spec and vim.g.starter_fennel_spec and package.loaded.hotpot'
 git diff --exit-code -- lua/config/lazy.lua lua/config/options.lua
 sed '1,2s/^/-- /' init.lua >init.off
 mv init.lua init.on

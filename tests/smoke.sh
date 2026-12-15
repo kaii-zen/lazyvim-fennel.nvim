@@ -1,5 +1,5 @@
 #!/bin/sh
-# Integration test against real vim.pack, Thyme, Fennel and lazy.nvim.
+# Integration test against real vim.pack, Hotpot, Fennel and lazy.nvim.
 set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
@@ -11,11 +11,10 @@ config=$XDG_CONFIG_HOME/smoke
 cd "$tmp"
 mkdir -p "$config/lua/config" "$config/lua/plugins"
 cd "$config"
-echo '{:fnl-dir :lua}' >.nvim-thyme.fnl
 export TEST_REPO="$repo"
 cat >init.lua <<'LUA'
 vim.opt.rtp:prepend(vim.env.TEST_REPO)
-require("lazyvim-fennel").setup({lazyvim=false})
+require("lazyvim-fennel").setup()
 LUA
 echo '{:spec [] :rocks {:enabled false}}' >lua/config/lazy.fnl
 echo 'return 40' >lua/peer.lua
@@ -23,8 +22,15 @@ echo '(+ (require :peer) 2)' >lua/answer.fnl
 check() {
   nvim --headless -i NONE "+lua if not (vim.v.errmsg == '' and ($1)) then vim.cmd('cquit 1') end" +qa
 }
-check 'vim.pack.get({"nvim-thyme"})[1].active and require("answer")==42'
-test -f "$XDG_CACHE_HOME/smoke/thyme/compiled/lua/answer.lua"
+check 'vim.pack.get({"hotpot.nvim"})[1].active and require("answer")==42'
+test ! -e .hotpot.fnl
+test ! -e .nvim-thyme.fnl
+out="$XDG_DATA_HOME/smoke/site/pack/hotpot/opt/hotpot-config-cache/lua/answer.lua"
+test -f "$out"
+stamp=$(nvim --headless -u NONE -i NONE "+lua io.write(vim.uv.fs_stat([[$out]]).mtime.sec)" +qa)
+sleep 1
+check 'require("answer")==42'
+test "$stamp" = "$(nvim --headless -u NONE -i NONE "+lua io.write(vim.uv.fs_stat([[$out]]).mtime.sec)" +qa)"
 mkdir -p lua/plugins/extra
 echo 'vim.g.lua_spec=require("answer"); return {"folke/lazy.nvim"}' >lua/plugins/extra/init.lua
 echo '(set vim.g.fnl_spec (require :answer)) [{1 :folke/lazy.nvim}]' >lua/plugins/sample.fnl

@@ -1,26 +1,16 @@
--- Thyme reads its configuration as soon as it is required.
-local cfg = vim.fn.stdpath("config") .. "/.nvim-thyme.fnl"
-local defaults = { "{:fnl-dir :lua}" }
-if not vim.uv.fs_lstat(cfg) then
-  -- Publish a complete file without replacing a concurrent user's configuration.
-  local fd, tmp = vim.uv.fs_mkstemp(cfg .. ".XXXXXX")
-  assert(fd, tmp)
-  vim.uv.fs_close(fd)
-  local ok, err = pcall(function()
-    assert(vim.fn.writefile(defaults, tmp) == 0, "Cannot write " .. tmp)
-    local linked, msg, code = vim.uv.fs_link(tmp, cfg)
-    assert(linked or code == "EEXIST", msg)
-  end)
-  vim.uv.fs_unlink(tmp)
-  assert(ok, err)
-end
-assert(vim.fn.filereadable(cfg) == 1, "Cannot read " .. cfg)
-if vim.deep_equal(vim.fn.readfile(cfg), defaults) then
-  assert(vim.secure.trust({ action = "allow", path = cfg }))
-end
+local config = vim.fn.stdpath("config")
+-- Hotpot can generate a root init.lua from init.fnl. This package uses init.lua as its bootstrap.
+assert(not vim.uv.fs_stat(config .. "/init.fnl"), "Place Fennel config modules under lua/ instead of using a root init.fnl")
 
--- Thyme searches the user's lua/ directory. Evaluate our own entry point by filename.
-vim.pack.add({ "https://github.com/aileot/nvim-thyme" }, { confirm = false })
+vim.pack.add({
+  { src = "https://github.com/rktjmp/hotpot.nvim", version = "v2.1.3" },
+}, { confirm = false })
+require("hotpot")
+local context = assert(require("hotpot.api").context(config))
+local synced, sync_error = context.sync()
+assert(synced ~= false, sync_error)
+
 local source = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/setup.fnl"
-vim.opt.rtp:prepend(vim.fn.stdpath("cache") .. "/thyme/compiled")
-return require("thyme").fennel.eval(table.concat(vim.fn.readfile(source), "\n"), { filename = source })
+local ok, result = context.eval(table.concat(vim.fn.readfile(source), "\n"))
+assert(ok, result)
+return result

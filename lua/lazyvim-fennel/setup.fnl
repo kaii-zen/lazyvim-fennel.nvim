@@ -1,6 +1,5 @@
 (local config (vim.fn.stdpath :config))
 (local root (.. config "/lua/"))
-(local cache (.. (vim.fn.stdpath :cache) "/thyme"))
 (local package-file (. (vim.api.nvim_get_runtime_file "lua/lazyvim-fennel/init.lua" false) 1))
 (local package-root (vim.fs.dirname (vim.fs.dirname (vim.fs.dirname package-file))))
 (local runtime-paths [package-root])
@@ -23,7 +22,6 @@
 (fn scan []
   (local modules {})
   (local specs [])
-  (local hashes [])
   (each [file kind (vim.fs.dir root {:depth math.huge})]
     (local stem (or (: file :match "^(.*)%.lua$") (: file :match "^(.*)%.fnl$")))
     (when (and stem (= kind :file))
@@ -31,48 +29,17 @@
       (local other (. modules key))
       (assert (not other) (.. "Duplicate module " key ": " (tostring other) " and " file))
       (tset modules key file)
-      (when (: key :match "^plugins%.") (table.insert specs key))
-      (local bytes (table.concat (vim.fn.readfile (.. root file) :b) "\n"))
-      (table.insert hashes (.. file (vim.fn.sha256 bytes)))))
+      (when (: key :match "^plugins%.") (table.insert specs key))))
   (table.sort specs)
-  (table.sort hashes)
-  (values modules specs hashes))
-
-;; Lua searchers can find compiled modules before Thyme sees external edits.
-(fn refresh-cache [hashes]
-  (local stamp (.. cache "/sources"))
-  (when (or (= 0 (vim.fn.filereadable stamp))
-            (not (vim.deep_equal hashes (vim.fn.readfile stamp))))
-    (local compiled (.. cache "/compiled"))
-    (when (vim.uv.fs_stat compiled)
-      (assert (= 0 (vim.fn.delete compiled :rf)) "Cannot clear Thyme cache"))
-    (vim.fn.mkdir cache :p)
-    (assert (= 0 (vim.fn.writefile hashes stamp)) "Cannot save Thyme source list")))
-
-(fn setup-thyme [hashes]
-  (local compiled (.. cache "/compiled"))
-  (table.insert runtime-paths compiled)
-  (table.insert runtime-paths (. (vim.pack.get [:nvim-thyme]) 1 :path))
-  (refresh-cache hashes)
-  (local thyme (require :thyme))
-  (table.insert package.loaders thyme.loader)
-  (thyme.setup))
-
-(fn lazyvim-hooks [modules]
-  (each [_ key (ipairs [:options :autocmds :keymaps])]
-    (local name (.. "config." key))
-    (when (: (or (. modules name) "") :match "%.fnl$")
-      (vim.api.nvim_create_autocmd :User
-        {:pattern (.. "LazyVim" (: key :gsub "^." string.upper) "Defaults")
-         :callback (fn [] (require name) nil)}))))
+  specs)
 
 (var discover-specs nil)
 
-(fn initialize [opts]
+(fn initialize []
   (when (not discover-specs)
-    (local (modules specs hashes) (scan))
-    (setup-thyme hashes)
-    (when (not= false (?. opts :lazyvim)) (lazyvim-hooks modules))
+    (local specs (scan))
+    (local context ((. (require :hotpot.api) :context) config))
+    (table.insert runtime-paths (context.locate :destination))
     (set discover-specs
       (fn []
         (local plugins [])
@@ -82,7 +49,7 @@
         plugins))))
 
 (fn prepare []
-  (initialize {})
+  (initialize)
   ;; LazyVim imports its defaults before the starter imports "plugins".
   ;; Supply that module from our runtime and include both languages once.
   (vim.api.nvim_create_autocmd :User
@@ -99,8 +66,8 @@
 (fn specs []
   [{:name :lazyvim-fennel.specs :import discover-specs}])
 
-(fn setup [opts]
-  (initialize opts)
+(fn setup []
+  (initialize)
   (bootstrap-lazy)
   (local settings (require :config.lazy))
   (assert (and (= :table (type settings)) (vim.islist settings.spec))
