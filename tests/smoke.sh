@@ -14,9 +14,19 @@ cd "$config"
 export TEST_REPO="$repo"
 cat >init.lua <<'LUA'
 vim.opt.rtp:prepend(vim.env.TEST_REPO)
-require("lazyvim-fennel").setup()
+require("lazyvim-fennel")
+require("config.lazy")
 LUA
-echo '{:spec [] :rocks {:enabled false}}' >lua/config/lazy.fnl
+cat >lua/config/lazy.fnl <<'FNL'
+(local path (.. (vim.fn.stdpath :data) "/lazy/lazy.nvim"))
+(when (not (vim.uv.fs_stat path))
+  (assert (= 0 (. (: (vim.system [:git :clone "--filter=blob:none" "https://github.com/folke/lazy.nvim" path]) :wait) :code))))
+(: vim.opt.rtp :prepend path)
+((. (require :lazy) :setup)
+ {:spec [{:name :test-specs :import (require :lazyvim-fennel)}]
+  :rocks {:enabled false}
+  :performance {:reset_packpath false :rtp {:reset false}}})
+FNL
 echo 'return 40' >lua/peer.lua
 echo '(+ (require :peer) 2)' >lua/answer.fnl
 check() {

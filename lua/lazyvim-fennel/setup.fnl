@@ -4,21 +4,6 @@
 (local package-root (vim.fs.dirname (vim.fs.dirname (vim.fs.dirname package-file))))
 (local runtime-paths [package-root])
 
-(fn run [args]
-  (local result (: (vim.system args) :wait))
-  (assert (= result.code 0) result.stderr))
-
-;; lazy.nvim owns its own checkout after the first install.
-(fn bootstrap-lazy []
-  (local path (.. (vim.fn.stdpath :data) "/lazy/lazy.nvim"))
-  (when (not (vim.uv.fs_stat path))
-    (local lock (.. config "/lazy-lock.json"))
-    (local pin (and (= 1 (vim.fn.filereadable lock))
-                    (. (vim.json.decode (table.concat (vim.fn.readfile lock))) :lazy.nvim)))
-    (run [:git :clone "--filter=blob:none" "https://github.com/folke/lazy.nvim" path])
-    (when pin (run [:git "-C" path :checkout pin.commit])))
-  (: vim.opt.rtp :prepend path))
-
 (fn scan []
   (local modules {})
   (local specs [])
@@ -63,18 +48,5 @@
                  (vim.loader.find :plugins {:all true})
                  nil)}))
 
-(fn specs []
-  [{:name :lazyvim-fennel.specs :import discover-specs}])
-
-(fn setup []
-  (initialize)
-  (bootstrap-lazy)
-  (local settings (require :config.lazy))
-  (assert (and (= :table (type settings)) (vim.islist settings.spec))
-          "config.lazy must return lazy.nvim options with a spec list")
-  (local lazy-opts (vim.tbl_deep_extend :force {} settings
-                    {:performance {:reset_packpath false :rtp {:reset false}}}))
-  (table.insert lazy-opts.spec {:name :personal :import discover-specs})
-  ((. (require :lazy) :setup) lazy-opts))
-
-{: setup : prepare : specs}
+(prepare)
+discover-specs

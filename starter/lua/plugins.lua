@@ -1,1 +1,1 @@
-return require("lazyvim-fennel").specs()
+return { { name = "lazyvim-fennel.specs", import = require("lazyvim-fennel") } }

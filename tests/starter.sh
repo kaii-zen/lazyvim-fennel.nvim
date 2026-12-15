@@ -14,7 +14,7 @@ git clone --quiet --depth=1 https://github.com/LazyVim/starter "$config"
 cd "$config"
 sed '1i\
 vim.pack.add({ "file://" .. vim.env.TEST_REPO }, { confirm = false })\
-require("lazyvim-fennel").prepare()
+require("lazyvim-fennel")
 ' init.lua >init.new
 mv init.new init.lua
 check() {

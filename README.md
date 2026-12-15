@@ -15,7 +15,7 @@ Prepend these two lines to `init.lua`, above the existing `require("config.lazy"
 
 ```lua
 vim.pack.add({ "https://github.com/kaii-zen/lazyvim-fennel.nvim" }, { confirm = false })
-require("lazyvim-fennel").prepare()
+require("lazyvim-fennel")
 ```
 
 Restart Neovim. The starter still calls lazy.setup. Its existing plugins import
@@ -27,25 +27,14 @@ The bootstrap installs Hotpot v2.1.3 through `vim.pack`. Hotpot compiles
 changed Fennel files automatically into a compiled cache under
 `stdpath("data")`. No compiler configuration file is required.
 
-## Let the package run lazy.nvim setup
+## Move config.lazy to Fennel
 
-Use this entry point if you want to write `config.lazy` in Fennel or use the
-package with standalone lazy.nvim. Add the following to your `init.lua`.
-
-```lua
-vim.pack.add({ "https://github.com/kaii-zen/lazyvim-fennel.nvim" })
-require("lazyvim-fennel").setup()
-```
-
-Return an options table from `lua/config/lazy.fnl` (or its Lua equivalent):
-
-```fennel
-{:spec [{1 :LazyVim/LazyVim :import :lazyvim.plugins}]}
-```
-
-The package calls lazy.setup once, preserves the package and runtime search
-paths, and appends a named function import for your specs. Remove any old
-`import = "plugins"` and direct calls to lazy.setup. For plain lazy.nvim, use your own spec list.
+Keep the existing `require("config.lazy")` as the last line of `init.lua`.
+When you migrate, replace `lua/config/lazy.lua` with
+`lua/config/lazy.fnl` and keep the lazy.nvim bootstrap and
+`lazy.setup` call in your configuration. Keep the starter's
+`{:import :plugins}` entry. The package scans both source languages
+before loading your plugin specs.
 
 ## Configuration
 
