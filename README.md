@@ -44,7 +44,14 @@ before loading your plugin specs.
 - Use `lua/config/options.fnl`, `keymaps.fnl` and `autocmds.fnl` for LazyVim
   settings. LazyVim finds the compiled modules through its usual loader.
 - Use `(require :example)` or `require("example")` for either language.
-  Duplicate names, including a file and a directory's init module, stop startup.
+  Duplicate module names stop startup by default. To keep one Lua and one
+  Fennel version side by side while migrating, set
+  `vim.g.lazyvim_fennel_duplicate_modules = "lua"` or `"fnl"` before
+  `require("lazyvim-fennel")`. Restart after changing the policy. Only the
+  selected module runs. Use `"error"` to restore strict checking. Two files
+  in the same language that resolve to one module still cause an error.
+  Keep both versions syntactically valid while migrating. Hotpot still scans
+  and compiles the Fennel source.
 - Name macro source files `.fnlm`. Keep the root `init.lua` as the bootstrap
   and put Fennel configuration modules under `lua/`.
 - Restart after adding, deleting or externally changing files. Hotpot updates

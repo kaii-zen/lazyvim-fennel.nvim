@@ -55,5 +55,22 @@ mv init.on init.lua
 rm lua/config/options.lua
 echo '(set vim.o.scrolloff 7)' >lua/config/options.fnl
 check 'vim.o.scrolloff == 7'
+echo 'vim.o.scrolloff = 4' >lua/config/options.lua
+echo 'vim.g.selected_spec = (vim.g.selected_spec or "") .. "lua"; return {}' >lua/plugins/collision.lua
+echo '(set vim.g.selected_spec (.. (or vim.g.selected_spec "") "fnl")) []' >lua/plugins/collision.fnl
+nvim --headless -i NONE +qa >"$tmp/duplicate.log" 2>&1
+grep -q 'Duplicate module' "$tmp/duplicate.log"
+cat >lua/config/lazy.fnl <<'FNL'
+(set vim.g.used_fennel_lazy true)
+(dofile (.. (vim.fn.stdpath :config) "/lua/config/lazy.lua"))
+FNL
+export TEST_DUPLICATE_POLICY=lua
+sed '1i\
+vim.g.lazyvim_fennel_duplicate_modules = vim.env.TEST_DUPLICATE_POLICY
+' init.lua >init.new
+mv init.new init.lua
+check 'vim.o.scrolloff == 4 and vim.g.selected_spec == "lua" and not vim.g.used_fennel_lazy'
+export TEST_DUPLICATE_POLICY=fnl
+check 'vim.o.scrolloff == 7 and vim.g.selected_spec == "fnl" and vim.g.used_fennel_lazy'
 git diff --exit-code -- lua/config/lazy.lua
 echo 'Stock starter integration passed.'
